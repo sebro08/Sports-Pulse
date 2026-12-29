@@ -80,7 +80,7 @@ export function buildApp(deps: AppDeps, opts: AppOptions = {}): FastifyInstance 
     reply.header('x-request-id', req.id);
   });
 
-  // Orden de defensa en cada request (ver docs/security.md):
+  // Orden de defensa en cada request (ver "Request flow" en docs/architecture.md):
   //   onRequest     -> rate limit por IP (lo mas barato primero: frena abuso antes de gastar CPU)
   //   preValidation -> autenticacion (verifica el token si viene; si no, request PUBLIC)
   //   validation    -> Zod sobre params/query/body

@@ -106,6 +106,23 @@ describe('POST /api/v1/ingestion: comportamiento', () => {
     expect(await datasetVersion(cache)).toBe(0);
   });
 
+  it('si Redis falla al invalidar, el log lo dice (no afirma que se invalido)', async () => {
+    const app = buildApp(
+      { db: fakeDb(), cache: fakeCache({ fail: true }), verifyToken, ingestion: fakeRunner().runner },
+      opts,
+    );
+    const messages: unknown[] = [];
+    app.addHook('onRequest', async (req) => {
+      for (const level of ['info', 'warn'] as const) {
+        vi.spyOn(req.log, level).mockImplementation((...args: unknown[]) => void messages.push(args[1]));
+      }
+    });
+    await post(app, ['ADMIN']);
+    await app.close();
+    expect(messages).toContain('cache not invalidated (redis unavailable, TTL applies)');
+    expect(messages).not.toContain('catalog cache invalidated');
+  });
+
   it('idempotencia: clave ya COMPLETED -> 200 sin volver a ejecutar', async () => {
     const { runner, executions } = fakeRunner('completed');
     const { app } = setup(runner);

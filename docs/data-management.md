@@ -19,7 +19,7 @@ No personal data is stored. Only what the MVP needs is ingested (no events or li
 ## Ingestion
 - Entry points: `npm run ingest` (CLI) and `POST /api/v1/ingestion` (ADMIN / SYSTEM, asynchronous).
   Both record who started the run in `ingestion_runs.triggered_by`.
-- Flow: catalog -> matches -> per-record Zod validation -> single transaction -> upserts.
+- Flow: catalog -> matches -> per-record Zod validation -> single transaction -> upserts + run status.
 - **Idempotent:** `UNIQUE(source_id, idempotency_key)` + `ON CONFLICT DO UPDATE`. A COMPLETED run with the same
   key is skipped; FAILED/PARTIAL runs are retried; a RUNNING run blocks duplicates (stale after 15 min).
 - Default key: `statsbomb:c{competition}:s{season}:{date}`; override with `--key`.

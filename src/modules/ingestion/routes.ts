@@ -69,7 +69,11 @@ export const ingestionRoutes: FastifyPluginAsync<IngestionRouteOptions> = async 
           .then(async (result) => {
             if (!changedData(result)) return;
             const version = await bumpDatasetVersion(cache);
-            req.log.info({ runId: run.runId, datasetVersion: version }, 'catalog cache invalidated');
+            if (version === undefined) {
+              req.log.warn({ runId: run.runId }, 'cache not invalidated (redis unavailable, TTL applies)');
+            } else {
+              req.log.info({ runId: run.runId, datasetVersion: version }, 'catalog cache invalidated');
+            }
           })
           .catch((err: unknown) => req.log.error({ err, runId: run.runId }, 'ingestion job crashed'))
           .finally(() => inFlight.delete(job));

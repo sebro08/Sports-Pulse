@@ -61,6 +61,7 @@ export async function startRun(
   return { id: row.id, claim: row.status === 'COMPLETED' ? 'completed' : 'running' };
 }
 
+/** Solo cierra corridas en RUNNING: un FAILED tardio no puede pisar un resultado ya guardado. */
 export async function finishRun(
   db: Queryable,
   runId: string,
@@ -72,8 +73,8 @@ export async function finishRun(
   await db.query(
     `UPDATE ingestion_runs
         SET status = $2, records_processed = $3, records_rejected = $4,
-            error_message = $5, finished_at = now()
-      WHERE id = $1`,
+            error_message = $5, finished_at = clock_timestamp()
+      WHERE id = $1 AND status = 'RUNNING'`,
     [runId, status, processed, rejected, errorMessage?.slice(0, 500) ?? null],
   );
 }

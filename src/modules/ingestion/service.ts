@@ -91,10 +91,8 @@ export async function executeRun(
       throw new Error(`all ${rejected.length} match records were rejected`);
     }
 
-    await persist(pool, sourceId, runId, entry, valid);
-
     const status: RunStatus = rejected.length > 0 ? 'PARTIAL' : 'COMPLETED';
-    await finishRun(pool, runId, status, valid.length, rejected.length);
+    await persist(pool, sourceId, runId, entry, valid, { status, rejected: rejected.length });
     log('run finished', { runId, status, processed: valid.length, rejected: rejected.length });
     return { runId, status, processed: valid.length, rejected: rejected.length, skipped: false };
   } catch (err) {
@@ -149,6 +147,7 @@ async function persist(
   runId: string,
   entry: { competition_id: number; season_id: number; competition_name: string; season_name: string; country_name?: string | null | undefined },
   matches: StatsBombMatch[],
+  outcome: { status: RunStatus; rejected: number },
 ): Promise<void> {
   const client = await pool.connect();
   try {
@@ -199,6 +198,9 @@ async function persist(
         runId,
       });
     }
+    // La corrida se cierra en la MISMA transaccion que sus datos: o quedan los dos, o ninguno.
+    // Asi nunca hay datos guardados con una corrida marcada FAILED (y cache sin invalidar).
+    await finishRun(client, runId, outcome.status, matches.length, outcome.rejected);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
