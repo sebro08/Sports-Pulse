@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
+import { maxUnits } from '../validation/text.js';
 import type { Principal } from './rbac.js';
 
 /**
@@ -24,7 +25,7 @@ const tokenRole = z.enum(['USER', 'ADMIN', 'SYSTEM']);
 type TokenRole = z.infer<typeof tokenRole>;
 
 const claimsSchema = z.object({
-  sub: z.string().min(1).max(200),
+  sub: maxUnits(z.string().min(1), 200),
   // Entra ID entrega los "app roles" en el claim `roles`, por eso se usa ese nombre.
   // Roles desconocidos se descartan en vez de rechazar el token entero.
   roles: z

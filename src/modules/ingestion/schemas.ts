@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { int } from '../../shared/validation/int.js';
 
 /** Contratos HTTP del endpoint de ingesta (los de StatsBomb viven en sources/statsbomb). */
 
-const id = z.number().int().positive().max(1_000_000);
+const id = int(z.number(), (n) => n.positive().max(1_000_000));
 
 export const ingestionRequestSchema = z
   .object({
@@ -17,24 +18,24 @@ export const ingestionRequestSchema = z
   .strict();
 export type IngestionRequest = z.infer<typeof ingestionRequestSchema>;
 
-export const runIdParams = z.object({ id: z.string().uuid() });
+export const runIdParams = z.object({ id: z.guid() });
 
 const runStatus = z.enum(['PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'PARTIAL']);
 
 export const runAcceptedSchema = z.object({
-  runId: z.string().uuid(),
+  runId: z.guid(),
   status: runStatus,
   /** URL para consultar el estado (patron "202 Accepted + Location"). */
   statusUrl: z.string(),
 });
 
 export const runSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   source: z.string(),
   idempotencyKey: z.string(),
   status: runStatus,
-  recordsProcessed: z.number().int(),
-  recordsRejected: z.number().int(),
+  recordsProcessed: int(z.number()),
+  recordsRejected: int(z.number()),
   errorMessage: z.string().nullable(),
   triggeredBy: z.string().nullable(),
   createdAt: z.string(),

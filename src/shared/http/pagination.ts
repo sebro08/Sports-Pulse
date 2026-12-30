@@ -1,18 +1,19 @@
 import { z } from 'zod';
+import { int } from '../validation/int.js';
 
 export const paginationQuery = z.object({
-  page: z.coerce.number().int().min(1).max(10_000).default(1).describe('Page number (1-based)'),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20).describe('Items per page (max 100)'),
+  page: int(z.coerce.number(), (n) => n.min(1).max(10_000)).default(1).describe('Page number (1-based)'),
+  pageSize: int(z.coerce.number(), (n) => n.min(1).max(100)).default(20).describe('Items per page (max 100)'),
 });
 
 export const pagedSchema = <T extends z.ZodTypeAny>(item: T) =>
   z.object({
     data: z.array(item),
     pagination: z.object({
-      page: z.number().int(),
-      pageSize: z.number().int(),
-      total: z.number().int(),
-      totalPages: z.number().int(),
+      page: int(z.number()),
+      pageSize: int(z.number()),
+      total: int(z.number()),
+      totalPages: int(z.number()),
     }),
   });
 
