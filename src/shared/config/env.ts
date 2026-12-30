@@ -24,7 +24,10 @@ const schema = z.object({
   CACHE_TTL_DETAIL_SECONDS: int(z.coerce.number(), (n) => n.min(1)).default(120),
   // Auth: AUTH_JWKS_URL (produccion, p. ej. Entra ID) o AUTH_JWT_SECRET (local). Sin
   // ninguno, las rutas protegidas quedan CERRADAS (401), nunca abiertas.
-  AUTH_JWT_SECRET: optional(z.string().min(32, 'must be at least 32 characters')),
+  // `.length` (unidades UTF-16) y no `.min()`, que en Zod 4 cuenta code points.
+  AUTH_JWT_SECRET: optional(
+    z.string().refine((v) => v.length >= 32, 'must be at least 32 characters'),
+  ),
   // Sin z.url(): en Zod 4 recorta espacios y aqui el valor debe llegar tal cual.
   AUTH_JWKS_URL: optional(z.string().refine((v) => URL.canParse(v) && v.startsWith('https://'))),
   AUTH_ISSUER: z.string().min(1).default('sports-pulse-local'),

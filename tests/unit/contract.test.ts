@@ -6,8 +6,9 @@ import {
   matchSchema,
 } from '../../src/modules/ingestion/sources/statsbomb/schemas.js';
 import { parseRecords } from '../../src/modules/ingestion/validation.js';
+import { signDevToken } from '../../src/shared/auth/jwt.js';
 import { loadEnv } from '../../src/shared/config/env.js';
-import { bearer, tokenFor, verifyToken } from '../helpers/auth.js';
+import { authConfig, bearer, tokenFor, verifyToken } from '../helpers/auth.js';
 import { fakeCache } from '../helpers/fake-cache.js';
 import { fakeDb } from '../helpers/fake-db.js';
 
@@ -135,6 +136,18 @@ describe('mensajes de validacion', () => {
     );
   });
 
+  it.each([
+    [
+      '{"competitionId":43,"seasonId":3,"idempotencyKey":1e999}',
+      'idempotencyKey',
+      'Expected string, received number',
+    ],
+    ['1e999', '', 'Expected object, received number'],
+    ['{"competitionId":1e999,"seasonId":3}', 'competitionId', 'Expected integer, received float'],
+  ])('infinitos: POST ingestion %s', async (payload, path, message) => {
+    expect(await detailsOf(post(payload))).toEqual([{ path, message }]);
+  });
+
   it('id de corrida invalido', async () => {
     expect(await detailsOf({ url: '/api/v1/ingestion/abc', headers: bearer(admin) })).toEqual([
       { path: 'id', message: 'Invalid uuid' },
@@ -163,6 +176,50 @@ describe('mensajes de validacion', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('longitud de texto en unidades UTF-16', () => {
+  const emojis = (n: number) => '🏆'.repeat(n); // cada uno mide 2
+
+  it.each([
+    ['competitions', 'q'],
+    ['competitions', 'country'],
+    ['teams', 'q'],
+    ['teams', 'country'],
+  ])('%s?%s admite 50 emojis y no 51', async (route, key) => {
+    const url = (n: number) => `/api/v1/${route}?${key}=${encodeURIComponent(emojis(n))}`;
+    expect((await app.inject(url(50))).statusCode).toBe(200);
+    expect(await detailsOf({ url: url(51) })).toEqual([
+      { path: key, message: 'String must contain at most 100 character(s)' },
+    ]);
+  });
+
+  it('sub del JWT: 100 emojis si, 101 no', async () => {
+    const verify = async (n: number) =>
+      verifyToken(await signDevToken(authConfig, { subject: emojis(n), roles: [], ttlSeconds: 60 }));
+    await expect(verify(100)).resolves.toMatchObject({ subject: emojis(100) });
+    await expect(verify(101)).rejects.toThrow('String must contain at most 200 character(s)');
+  });
+
+  it('AUTH_JWT_SECRET: 16 emojis bastan, 15 no', () => {
+    const load = (n: number) =>
+      loadEnv({
+        DATABASE_HOST: 'h',
+        DATABASE_NAME: 'n',
+        DATABASE_USER: 'u',
+        DATABASE_PASSWORD: 'p',
+        AUTH_JWT_SECRET: emojis(n),
+      });
+    expect(load(16).AUTH_JWT_SECRET).toBe(emojis(16));
+    expect(() => load(15)).toThrow('AUTH_JWT_SECRET');
+  });
+
+  it('/docs/json conserva minLength y maxLength', () => {
+    const q = docs.paths['/api/v1/competitions'].get.parameters.find(
+      (p: { name: string }) => p.name === 'q',
+    );
+    expect(q.schema).toMatchObject({ type: 'string', minLength: 1, maxLength: 100 });
   });
 });
 

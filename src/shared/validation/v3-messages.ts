@@ -20,7 +20,7 @@ export const v3Messages: z.core.$ZodErrorMap = (issue) => {
     case 'invalid_type':
       if (issue.input === undefined) return 'Required';
       // Zod 4 rechaza los infinitos como tipo; todos los numeros de la API son enteros.
-      if (issue.input === Infinity || issue.input === -Infinity) {
+      if (issue.expected === 'number' && (issue.input === Infinity || issue.input === -Infinity)) {
         return 'Expected integer, received float';
       }
       return `Expected ${issue.expected}, received ${typeName(issue.input)}`;
@@ -51,7 +51,7 @@ export const v3Messages: z.core.$ZodErrorMap = (issue) => {
 };
 
 /**
- * Para `.min()`/`.max()` de texto: en Zod 4 los checks de longitud corren aunque falle el tipo
+ * Para `.min()` de texto (para el maximo, `maxUnits` en text.ts): en Zod 4 los checks de longitud corren aunque falle el tipo
  * (un arreglo tiene `length`) y anadirian un error que Zod 3 no daba.
  * El tipo de los parametros no declara `when` (en ejecucion si se aplica; lo cubre el test de
  * contrato); `abort: false`, el valor por defecto, permite que TypeScript acepte el objeto.

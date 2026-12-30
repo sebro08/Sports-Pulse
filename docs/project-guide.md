@@ -87,8 +87,9 @@ Infraestructura sin nada que desplegar sería teatro.
    definido", y fallaba `min(32)`. Se añadió un `preprocess` que trata `""` como ausente, con test.
 8. **Cadena de suministro:** `@fastify/rate-limit@11.2.1` tenía solo una semana publicada; se fijó `11.2.0`
    (2,5 meses, sin vulnerabilidades). Versiones muy recientes son el vector típico de paquetes comprometidos.
-9. **Migrar Zod 3 → 4 cambia el contrato aunque compile.** Cambiaban los mensajes de error, `.int()` y el
-   JSON Schema; además `.min()`/`.max()` de texto corren sobre un arreglo (`season_name: []` daba dos errores).
+10. **Migrar Zod 3 → 4 cambia el contrato aunque compile.** Cambiaban los mensajes de error, `.int()` y el
+   JSON Schema; además `.min()`/`.max()` de texto corren sobre un arreglo (`season_name: []` daba dos errores)
+   y miden code points, no `value.length` (51 emojis pasaban un máximo de 100).
    Se vio comparando una foto de respuestas antes y después. Diferencia aceptada: un número infinito
    (`page=Infinity`, `1e999`) devuelve un solo detalle en vez de dos. Lección: fotografiar el comportamiento
    antes de actualizar una librería de la que depende el contrato.

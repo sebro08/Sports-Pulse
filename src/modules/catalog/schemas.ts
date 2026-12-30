@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { paginationQuery } from '../../shared/http/pagination.js';
 import { int } from '../../shared/validation/int.js';
+import { maxUnits } from '../../shared/validation/text.js';
 import { onlyStrings } from '../../shared/validation/v3-messages.js';
 
-const text = z.string().trim().min(1, onlyStrings).max(100, onlyStrings);
+const text = maxUnits(z.string().trim().min(1, onlyStrings), 100);
 const id = int(z.coerce.number(), (n) => n.positive());
 
 const isRealDate = (d: string): boolean => {
