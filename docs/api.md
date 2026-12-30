@@ -12,6 +12,8 @@ Base path `/api/v1`. Interactive docs: `/docs` (OpenAPI JSON at `/docs/json`). S
 - **Errors:** always `{ "error": { "code", "message", "requestId", "details"? } }`.
   Codes: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404),
   `RATE_LIMITED` (429), `INTERNAL_ERROR` (500).
+  `details` only describes problems in your request. A `500` carries no internal information: quote its `requestId`
+  to find the cause in the server log.
 - **Authentication:** catalog endpoints are public. Admin endpoints need `Authorization: Bearer <JWT>`
   (see [Authentication](#authentication)). Sending an invalid token returns `401` on any endpoint.
 - **Rate limiting:** per client IP, 100 requests/minute by default. Every response carries

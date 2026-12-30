@@ -28,5 +28,8 @@ The adapter is ~60 lines in `src/shared/http/zod-provider.ts` instead of a third
   passed on each parse call (`shared/validation/v3-messages.ts`), and string length checks use its `onlyStrings` option.
 - Integers are declared with `int()` (`shared/validation/int.ts`) instead of `.int()`, which in Zod 4 stops later
   checks, rejects values above 2^53 and adds bounds to the OpenAPI schema.
+- The same library validates input and output, so both fail with a `ZodError`. The error handler tells them apart
+  by origin, not by class: only errors Fastify tags with `validationContext` (request validation) are `400`; any
+  other `ZodError` is a logged `500` (`tests/unit/errors.test.ts`).
 - Contract tests (`tests/unit/contract.test.ts`) pin messages and OpenAPI fragments.
 - If the ecosystem package proves stable across our versions, swapping it in is a local change.
