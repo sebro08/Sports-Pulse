@@ -46,7 +46,9 @@ interface Detail {
 }
 
 function validationDetails(err: FastifyError): Detail[] | undefined {
-  if (err instanceof ZodError) {
+  // Fastify marca con `validationContext` solo los errores al validar la peticion. Un ZodError sin
+  // esa marca es un fallo nuestro (p. ej. una respuesta que no cumple su esquema): 500, no 400.
+  if (err instanceof ZodError && err.validationContext) {
     return err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
   }
   if (err.validation) {

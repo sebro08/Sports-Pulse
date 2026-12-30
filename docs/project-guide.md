@@ -98,6 +98,9 @@ Infraestructura sin nada que desplegar sería teatro.
    Se vio comparando una foto de respuestas antes y después. Diferencia aceptada: un número infinito
    (`page=Infinity`, `1e999`) devuelve un solo detalle en vez de dos. Lección: fotografiar el comportamiento
    antes de actualizar una librería de la que depende el contrato.
+11. **Un fallo del servidor disfrazado de error del cliente.** Si una respuesta no cumplía su esquema, la API
+    devolvía `400 VALIDATION_ERROR` y publicaba en `details` los nombres de campos internos.
+    Detalle y receta en la sección 7.
 
 ## 5. Preguntas típicas de entrevista
 
@@ -205,3 +208,45 @@ Resultado verificado el 2026-10-15 con PostgreSQL y Redis reales: 401/403/202 co
 procesados, `triggered_by` guardado (`seb` por HTTP, `cli` por consola), la versión del dataset pasó de 0 a 1
 (HTTP) y a 2 (CLI), la siguiente lectura usó claves `v1:d1:...`, con Redis apagado la API siguió respondiendo
 y el 429 llegó con `Retry-After`.
+
+## 7. Cómo funciona y cómo replicarlo: error de entrada vs. error de salida
+
+### 7.1 El fallo
+
+Zod se usa en dos sentidos (ADR-002): para **validar la petición** (`validatorCompiler`) y para **serializar la
+respuesta** (`serializerCompiler`, que llama a `schema.parse`). Los dos fallan con la misma clase, `ZodError`,
+y el manejador de errores preguntaba solo `err instanceof ZodError`:
+
+```
+petición mala   ─► validatorCompiler  ─► ZodError ─► 400  correcto
+respuesta mala  ─► serializerCompiler ─► ZodError ─► 400  incorrecto: el cliente no hizo nada mal
+```
+
+Consecuencias: el cliente creía que debía corregir su petición, se filtraban nombres de campos internos y, al
+ser un 4xx, **no quedaba ningún log de error** ni contaba en las métricas de 5xx.
+
+### 7.2 La causa y el arreglo
+
+La clase del error dice *qué* falló, no *quién* tiene la culpa. Eso lo dice el **origen**. Fastify añade
+`validationContext` (`body`, `params`, `querystring` o `headers`) solo a los errores que salen del validador
+de la petición:
+
+```ts
+if (err instanceof ZodError && err.validationContext) { /* 400 con details */ }
+```
+
+Un `ZodError` sin esa marca (respuesta mal formada, o un `.parse()` que falle dentro de un handler) sigue hasta
+la rama genérica: no tiene `statusCode`, así que es `500 INTERNAL_ERROR` y se registra con
+`req.log.error({ err })`.
+
+Alternativa descartada: capturar el error en `serializerCompiler` y relanzarlo como otra clase. Arregla la
+serialización, pero deja el mismo agujero para cualquier otro `.parse()` del servidor.
+
+### 7.3 Receta para replicarlo
+
+1. **Reproduce primero.** En `tests/unit/errors.test.ts` la BD falsa devuelve un equipo con `name: null`.
+2. Comprueba tres cosas: estado `500`, cuerpo **exacto** (`toEqual`, para que no se cuele `details`) y que el
+   log recibe el campo que falló. Ejecútalo y míralo fallar (`expected 400 to be 500`).
+3. Clasifica por origen en el manejador de errores, no solo por clase.
+4. Comprueba que los 400 no cambiaron: guarda el cuerpo de varias peticiones inválidas antes del arreglo y
+   compáralo después.

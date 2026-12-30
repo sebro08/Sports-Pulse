@@ -56,6 +56,8 @@ Rules enforced by ESLint (`no-restricted-imports`):
 6. The service calls the repository (and the cache, for catalog reads).
 7. The response is serialized **through the response schema**, so only declared fields leave the API.
 8. Errors go through one handler: `{ error: { code, message, requestId, details? } }`; 5xx never leaks internals.
+   Only errors raised while validating the request become `400`; a response that does not match its own schema is a
+   server bug: the client gets a generic `500` and the failing fields go to the log with the request id.
 
 ## Ingestion flow
 
