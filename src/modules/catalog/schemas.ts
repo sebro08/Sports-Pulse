@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { paginationQuery } from '../../shared/http/pagination.js';
+import { int } from '../../shared/validation/int.js';
+import { onlyStrings } from '../../shared/validation/v3-messages.js';
 
-const text = z.string().trim().min(1).max(100);
-const id = z.coerce.number().int().positive();
+const text = z.string().trim().min(1, onlyStrings).max(100, onlyStrings);
+const id = int(z.coerce.number(), (n) => n.positive());
 
 const isRealDate = (d: string): boolean => {
   const t = Date.parse(`${d}T00:00:00Z`);
@@ -57,15 +59,15 @@ export type TeamsQuery = z.infer<typeof teamsQuery>;
 export type MatchesQuery = z.infer<typeof matchesQuery>;
 
 export const competitionSchema = z.object({
-  id: z.number().int(),
+  id: int(z.number()),
   name: z.string(),
   country: z.string().nullable(),
   source: z.string().describe('Data source code, e.g. statsbomb-open-data'),
 });
 
 export const seasonSchema = z.object({
-  id: z.number().int(),
-  competitionId: z.number().int(),
+  id: int(z.number()),
+  competitionId: int(z.number()),
   competitionName: z.string(),
   name: z.string(),
   startDate: z.string().nullable(),
@@ -73,24 +75,24 @@ export const seasonSchema = z.object({
 });
 
 export const teamSchema = z.object({
-  id: z.number().int(),
+  id: int(z.number()),
   name: z.string(),
   country: z.string().nullable(),
   source: z.string(),
 });
 export const teamDetailSchema = teamSchema.extend({
-  matchCount: z.number().int().describe('Matches played (home or away)'),
+  matchCount: int(z.number()).describe('Matches played (home or away)'),
 });
 
-const teamRef = z.object({ id: z.number().int(), name: z.string() });
+const teamRef = z.object({ id: int(z.number()), name: z.string() });
 
 export const matchSummarySchema = z.object({
-  id: z.number().int(),
-  seasonId: z.number().int(),
+  id: int(z.number()),
+  seasonId: int(z.number()),
   kickoffAt: z.string().describe('ISO 8601. Source gives local stadium time; stored as UTC (approximation).'),
   status: matchStatus,
-  homeScore: z.number().int().nullable(),
-  awayScore: z.number().int().nullable(),
+  homeScore: int(z.number()).nullable(),
+  awayScore: int(z.number()).nullable(),
   homeTeam: teamRef,
   awayTeam: teamRef,
 });

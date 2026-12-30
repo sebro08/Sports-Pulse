@@ -17,3 +17,5 @@ Only the `main` branch.
 - `npm run token` (dev tokens) refuses to run with `NODE_ENV=production`.
 - Production secrets will live in Azure Key Vault, accessed through Managed Identity.
 - Dependabot, CodeQL and Trivy are planned for the CI/CD phase; `npm audit` already runs in CI.
+- Dependency fixes avoid `npm audit fix --force` and prefer releases at least two weeks old
+  (`npm install --before=<date>`), to limit exposure to freshly compromised packages.

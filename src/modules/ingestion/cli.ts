@@ -4,13 +4,14 @@ import { bumpDatasetVersion } from '../../shared/cache/dataset-version.js';
 import { createRedisCache } from '../../shared/cache/client.js';
 import { loadEnv } from '../../shared/config/env.js';
 import { createPool } from '../../shared/database/pool.js';
+import { int } from '../../shared/validation/int.js';
 import { fetchJson } from './http.js';
 import { changedData, ingestStatsBomb } from './service.js';
 import { competitionsUrl } from './sources/statsbomb/client.js';
 import { competitionEntrySchema } from './sources/statsbomb/schemas.js';
 import { parseRecords } from './validation.js';
 
-const id = z.coerce.number().int().positive();
+const id = int(z.coerce.number(), (n) => n.positive());
 
 const { values } = parseArgs({
   options: {

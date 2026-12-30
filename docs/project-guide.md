@@ -30,6 +30,8 @@ Infraestructura sin nada que desplegar sería teatro.
 | `shared/database/query.ts` | `where`, `orderBy`, `escapeLike`, `selectPage` | Consultas dinámicas sin interpolar datos del usuario |
 | `shared/database/migrate.ts` | Aplica `db/migrations/*.sql` en transacciones | Esquema versionado y reproducible |
 | `shared/http/zod-provider.ts` | Adaptador Zod↔Fastify (validación, serialización, tipos, OpenAPI) | Un esquema = validación + tipo + respuesta + docs (ADR-002) |
+| `shared/validation/int.ts` | Helper `int()` para enteros | `.int()` de Zod 4 corta los demás checks y cambia el OpenAPI (ADR-002) |
+| `shared/validation/v3-messages.ts` | Mapa de errores con los mensajes de Zod 3 y `onlyStrings` | Los mensajes son parte del contrato de la API |
 | `shared/http/errors.ts` | `AppError`, `NotFoundError`, `UnauthorizedError`, `ForbiddenError`, `RateLimitError` | Errores esperados con código estable |
 | `shared/http/pagination.ts` | Query de paginación y envoltorio de respuesta | Contrato uniforme para todos los listados |
 | `shared/cache/*` | `wrapRedis` (nunca lanza), `cached()`, `cacheKey()`, `dataset-version.ts` | Caché que acelera pero nunca tumba la API (ADR-003/005) |
@@ -85,6 +87,11 @@ Infraestructura sin nada que desplegar sería teatro.
    definido", y fallaba `min(32)`. Se añadió un `preprocess` que trata `""` como ausente, con test.
 8. **Cadena de suministro:** `@fastify/rate-limit@11.2.1` tenía solo una semana publicada; se fijó `11.2.0`
    (2,5 meses, sin vulnerabilidades). Versiones muy recientes son el vector típico de paquetes comprometidos.
+9. **Migrar Zod 3 → 4 cambia el contrato aunque compile.** Cambiaban los mensajes de error, `.int()` y el
+   JSON Schema; además `.min()`/`.max()` de texto corren sobre un arreglo (`season_name: []` daba dos errores).
+   Se vio comparando una foto de respuestas antes y después. Diferencia aceptada: un número infinito
+   (`page=Infinity`, `1e999`) devuelve un solo detalle en vez de dos. Lección: fotografiar el comportamiento
+   antes de actualizar una librería de la que depende el contrato.
 
 ## 5. Preguntas típicas de entrevista
 

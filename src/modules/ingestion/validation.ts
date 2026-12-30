@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { v3Messages } from '../../shared/validation/v3-messages.js';
 
 export interface RejectedRecord {
   index: number;
@@ -12,7 +13,7 @@ export function parseRecords<S extends z.ZodTypeAny>(
   const valid: z.infer<S>[] = [];
   const rejected: RejectedRecord[] = [];
   items.forEach((item, index) => {
-    const result = schema.safeParse(item);
+    const result = schema.safeParse(item, { error: v3Messages });
     if (result.success) {
       valid.push(result.data);
     } else {
