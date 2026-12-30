@@ -16,6 +16,9 @@ ADR-003 accepted TTL-only staleness "until an admin ingestion trigger exists" �
   succeeded → `200`, nothing runs) and `running` (same key in progress → `202` with the *same* run id).
   PostgreSQL row locking makes concurrent duplicates impossible without manual locks. A `RUNNING` run
   older than 15 minutes is treated as abandoned and can be reclaimed.
+- **Data and run status commit together:** the run is closed (`COMPLETED` / `PARTIAL`) inside the
+  same transaction that writes the data, so a failure can't leave committed data under a `FAILED` run
+  (with the cache never invalidated). Marking `FAILED` only touches rows still in `RUNNING`.
 - **Audit trail:** `ingestion_runs.triggered_by` (migration `002`) stores the token's `sub`, or `cli`.
 - **Graceful shutdown:** in-flight runs are tracked and awaited in Fastify's `onClose` hook, before the
   PostgreSQL pool is closed.
@@ -43,6 +46,9 @@ ADR-003 accepted TTL-only staleness "until an admin ingestion trigger exists" �
   the same key be retried. A queue would remove this gap.
 - One extra Redis `GET` (the version) per catalog request. Sub-millisecond on the same network; can be
   memoized in-process for a second if metrics ever show it matters.
-- If the `INCR` fails (Redis down at that moment), data stays stale until TTL — the TTL from ADR-003
+- If the connection drops during `COMMIT` itself and the commit did reach PostgreSQL, the run stays
+  `COMPLETED` but the caller sees an error and doesn't invalidate; TTL covers that window.
+- If the `INCR` fails (Redis down at that moment, logged as `cache not invalidated`), data stays stale
+  until TTL — the TTL from ADR-003
   remains the safety net.
 - ADR-003's "TTL only, no active invalidation" is superseded by this ADR; its degradation rules still hold.

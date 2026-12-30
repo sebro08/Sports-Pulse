@@ -76,8 +76,8 @@ sequenceDiagram
     Svc->>SB: GET competitions.json (retry/backoff)
     Svc->>SB: GET matches/{c}/{s}.json
     Svc->>Svc: validate each record (Zod)
-    Svc->>DB: BEGIN; upserts; COMMIT
-    Svc->>DB: finish run (COMPLETED / PARTIAL / FAILED)
+    Svc->>DB: BEGIN; upserts; finish run (COMPLETED / PARTIAL); COMMIT
+    Note over Svc,DB: on any error: ROLLBACK, then mark the run FAILED
     CLI->>CLI: if data changed: INCR dataset version (cache invalidation)
   end
 ```

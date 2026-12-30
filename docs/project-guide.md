@@ -45,7 +45,8 @@ Infraestructura sin nada que desplegar sería teatro.
 ## 3. Conceptos clave y dónde se aplican
 
 - **Idempotencia en dos niveles:** clave de corrida única + `INSERT ... ON CONFLICT DO UPDATE`.
-- **Transacción:** todos los upserts de una corrida o ninguno.
+- **Transacción:** todos los upserts de una corrida o ninguno, **y el estado final de la corrida va dentro**
+  de la misma transacción.
 - **Backoff exponencial con jitter** y `Retry-After`; solo se reintenta lo transitorio (429, 5xx, red).
 - **Validar en la frontera:** lo externo se valida una vez; después se trabaja con tipos confiables.
 - **Inyección de dependencias:** `db`, `fetch`, `sleep`, `cache`, `verifyToken`, `ingestion` como parámetros →
@@ -85,6 +86,11 @@ Infraestructura sin nada que desplegar sería teatro.
    definido", y fallaba `min(32)`. Se añadió un `preprocess` que trata `""` como ausente, con test.
 8. **Cadena de suministro:** `@fastify/rate-limit@11.2.1` tenía solo una semana publicada; se fijó `11.2.0`
    (2,5 meses, sin vulnerabilidades). Versiones muy recientes son el vector típico de paquetes comprometidos.
+
+9. **Dos escrituras que debían ser una.** Los datos se confirmaban (`COMMIT`) y el estado de la corrida se
+   guardaba después, aparte. Si esa segunda escritura fallaba, la corrida quedaba `FAILED` con datos ya
+   guardados y la caché sin invalidar. Arreglo: cerrar la corrida dentro de la misma transacción. Lección:
+   lo que debe ser cierto a la vez, se escribe a la vez.
 
 ## 5. Preguntas típicas de entrevista
 
@@ -149,7 +155,8 @@ El `errorResponseBuilder` devuelve un `RateLimitError` para que el 429 tenga el 
    `completed` o `running`. PostgreSQL bloquea la fila, así que dos requests simultáneos no pueden ganar los dos.
 2. Si `started`: se lanza `execute` **sin await** y se responde `202` + `Location`. La promesa se guarda en un
    `Set` y el hook `onClose` la espera en un apagado ordenado.
-3. Al terminar con datos nuevos (`COMPLETED`/`PARTIAL`) → `INCR v1:dataset-version`.
+3. Al terminar con datos nuevos (`COMPLETED`/`PARTIAL`) → `INCR v1:dataset-version`. Si Redis falla, el log
+   dice `cache not invalidated` y el TTL acota el dato viejo.
 
 ### 6.6 Invalidación por versión (`shared/cache/dataset-version.ts`)
 
